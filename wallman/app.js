@@ -316,14 +316,21 @@ async function sharePdf(){
 /* ---------- Microsoft-innlogging ---------- */
 const configured=!!(CFG.clientId&&!/SETT-INN/i.test(CFG.clientId)&&window.msal);
 const SCOPES=['Files.ReadWrite.All','Mail.Send'];
-let msalApp=null,account=null;
+let msalApp=null,account=null,authReadyResolve;
+const authReady=new Promise(r=>authReadyResolve=r);
+// MSAL lagrer en "innlogging pågår"-markør. Blir en innlogging avbrutt, blokkerer den alle nye forsøk uten feilmelding.
+function clearStuckInteraction(){try{for(let i=sessionStorage.length-1;i>=0;i--){const k=sessionStorage.key(i);if(k&&/interaction\.status/.test(k))sessionStorage.removeItem(k)}}catch(e){}}
+async function redirectSafe(fn){
+  try{return await fn()}
+  catch(e){if(e&&e.errorCode==='interaction_in_progress'){clearStuckInteraction();return await fn()}throw e}
+}
 async function initAuth(){
-  if(!configured){renderWho();return}
+  if(!configured){renderWho();authReadyResolve();return}
   const base=location.origin+location.pathname.replace(/[^/]*$/,'');
   msalApp=new msal.PublicClientApplication({auth:{clientId:CFG.clientId,authority:'https://login.microsoftonline.com/'+(CFG.tenant||'organizations'),redirectUri:CFG.redirectUri||base,navigateToLoginRequestUrl:false},cache:{cacheLocation:'localStorage',storeAuthStateInCookie:true}});
-  try{const res=await msalApp.handleRedirectPromise();if(res&&res.account)account=res.account}catch(e){toast('Innloggingen ble avbrutt.')}
+  try{const res=await msalApp.handleRedirectPromise();if(res&&res.account)account=res.account}catch(e){clearStuckInteraction();spErr='Innloggingen feilet: '+String((e&&(e.errorMessage||e.message))||e).slice(0,200);renderSpNote()}
   account=account||msalApp.getAllAccounts()[0]||null;if(account)msalApp.setActiveAccount(account);
-  renderWho();
+  authReadyResolve();renderWho();
   const after=sessionStorage.getItem('wm-after-login');sessionStorage.removeItem('wm-after-login');
   if(account&&after&&records[after]){if(state.id!==after)openRecord(records[after]);uploadCurrent()}
   else processQueue();
@@ -335,11 +342,15 @@ function renderWho(){
   const li=$('#btnLogin');if(li)li.onclick=()=>login();
   const lo=$('#btnLogout');if(lo)lo.onclick=()=>msalApp.logoutRedirect({account,postLogoutRedirectUri:location.href.split('#')[0]});
 }
-function login(afterId){saveNow();if(afterId)sessionStorage.setItem('wm-after-login',afterId);return msalApp.loginRedirect({scopes:SCOPES,prompt:'select_account'})}
+async function login(afterId){
+  saveNow();if(afterId)sessionStorage.setItem('wm-after-login',afterId);
+  try{toast('Sender deg til Microsoft-innlogging …');await redirectSafe(()=>msalApp.loginRedirect({scopes:SCOPES,prompt:'select_account'}))}
+  catch(e){sessionStorage.removeItem('wm-after-login');spErr='Fikk ikke startet innloggingen: '+String((e&&(e.errorMessage||e.message))||e).slice(0,200);renderSpNote();toast('Innloggingen startet ikke. Se meldingen under knappen.')}
+}
 async function getToken(interactiveFor){
   if(!account)throw{code:'login'};
   try{return(await msalApp.acquireTokenSilent({scopes:SCOPES,account})).accessToken}
-  catch(e){if(e instanceof msal.InteractionRequiredAuthError){if(interactiveFor){saveNow();sessionStorage.setItem('wm-after-login',interactiveFor);await msalApp.acquireTokenRedirect({scopes:SCOPES,account})}throw{code:'login'}}
+  catch(e){if(e instanceof msal.InteractionRequiredAuthError){if(interactiveFor){saveNow();sessionStorage.setItem('wm-after-login',interactiveFor);await redirectSafe(()=>msalApp.acquireTokenRedirect({scopes:SCOPES,account}))}throw{code:'login'}}
     throw{code:'network',message:e.message}}
 }
 
@@ -387,12 +398,18 @@ function errText(err){
   return 'SharePoint svarte med en feil: '+String(err.message||err.status||'ukjent').slice(0,200);
 }
 async function uploadCurrent(){
+  try{await uploadCurrentInner()}
+  catch(err){spBusy=false;setSpBtn('Last opp til SharePoint');spErr='Opplastingen stoppet: '+String((err&&(err.errorMessage||err.message))||err).slice(0,200);renderSpNote();toast('Opplastingen feilet. Se meldingen under knappen.')}
+}
+async function uploadCurrentInner(){
   if(spBusy)return;spErr='';
-  if(!configured){toast('SharePoint-opplasting er ikke satt opp ennå.');return}
+  if(!configured){toast(window.msal?'SharePoint-opplasting er ikke satt opp ennå.':'Innloggingsverktøyet er ikke lastet. Åpne appen med nett og prøv igjen.');return}
   if(!spName(state.meta.kunde)){toast('Fyll inn kunde først. Mappen i SharePoint får kundens navn.');return}
   if(!window.jspdf){toast('PDF-verktøyet er ikke lastet. Åpne appen med nett én gang først.');return}
   saveNow();
-  if(!account){login(state.id);return}
+  if(!msalApp||!account){setSpBtn('Kobler til …',true);await Promise.race([authReady,new Promise(r=>setTimeout(r,8000))]);setSpBtn('Last opp til SharePoint')}
+  if(!msalApp){spErr='Fikk ikke kontakt med Microsoft-innloggingen. Sjekk nettet og prøv igjen.';renderSpNote();return}
+  if(!account){await login(state.id);return}
   spBusy=true;setSpBtn('Laster opp …',true);
   const replace=spReplaceArm===pdfName(state);
   try{
@@ -405,7 +422,8 @@ async function uploadCurrent(){
   }catch(err){
     if(err.code==='login'){spErr='Du må logge inn på nytt. Trykk «Last opp» igjen.'}
     else if(err.code==='network'){state.pending=true;saveNow()}
-    else spErr=errText(err);
+    else spErr=err&&err.code?errText(err):'Opplastingen stoppet: '+String((err&&(err.errorMessage||err.message))||err).slice(0,200);
+    if(spErr)toast('Opplastingen feilet. Se meldingen under knappen.');
   }finally{spBusy=false;if(!spReplaceArm)setSpBtn('Last opp til SharePoint');renderSpNote()}
 }
 /* ---------- send rapport til kunde ---------- */

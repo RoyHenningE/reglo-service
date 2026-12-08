@@ -1,6 +1,6 @@
 // Service worker: gjør at appen åpner og kan fylles ut uten nett.
 // Øk VERSION når appen endres, så telefonene henter den nye versjonen.
-const VERSION = 'wm-arskontroll-v2';
+const VERSION = 'wm-arskontroll-v3';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js',
