@@ -1,7 +1,7 @@
 /* Årskontroll Wall-Man – Reglo AS */
 'use strict';
 const CFG = window.WM_CONFIG || {};
-const REV = '19.10.2026';
+const REV = '08.12.2026';
 const SECTIONS = [
   {nr:'1',title:'Lufttilførsel',items:[
     ['1.1','Kontrollere for lekkasjer'],
@@ -41,14 +41,16 @@ const SECTIONS = [
     ['6.2','Kontrollere beskyttelsesstrømpe på sylindere'],
     ['6.3','Kontrollere kjeder: 18 ledd C:C mindre enn 232 mm'],
     ['6.4','Smøre kjeder og glidelager kjedehjul'],
-    ['6.5','Kontrollere nylonruller for opp/ned (skift ved behov)'],
+    ['6.5','Kontrollere POM C-ruller for opp/ned (skift ved behov)'],
+    ['6.5.1','Ved bytte av POM C-ruller: aksel må kontrolleres, sjekk lengde (L=107 mm)'],
     ['6.6','Kontrollere renhold stamme'],
     ['6.7','Kontrollere slakk i kjedehjulene'],
     ['6.8','Alle skruer/muttere er merket']]},
   {nr:'7',title:'Ut/inn-mekanisme',items:[
     ['7.1','Kontrollere Lintra-sylindre og koblinger for lekkasje'],
     ['7.2','Kontrollere alle sveiser visuelt'],
-    ['7.3','Kontrollere alle nylonruller for ut/inn (skift ved behov)'],
+    ['7.3','Kontrollere alle POM C-ruller for ut/inn (skift ved behov)'],
+    ['7.3.1','Ved bytte av POM C-ruller: aksel må kontrolleres, sjekk lengde (L=107 mm)'],
     ['7.4','Kontrollere renhold ut/inn-mekanisme'],
     ['7.5','Kontrollere lager i ut/inn-sleide'],
     ['7.6','Kontrollere kabelkjeder under kurv, med innfestning'],
